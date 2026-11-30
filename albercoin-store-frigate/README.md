@@ -32,7 +32,7 @@ Frigate desde Umbrel con sus dependencias disponibles.
 - Panel web: puerto de la app `2125`, a través del proxy de Umbrel.
 - Wallets Electrum compatibles: conexión directa al puerto `50005` del nodo.
 - Tor: servicio onion Electrum en `50005`, configurado en `torrc`. Usa la
-  imagen `ghcr.io/getumbrel/tor:0.4.9.11`: las versiones 0.4.7 y anteriores ya
+  imagen `ghcr.io/getumbrel/tor:0.4.9.14`: las versiones 0.4.7 y anteriores ya
   no pueden validar el consenso de la red y no publican el servicio.
 - La dirección onion se exporta desde `exports.sh` leyendo el hostname del
   servicio; antes de generarse puede aparecer `notyetset.onion`.

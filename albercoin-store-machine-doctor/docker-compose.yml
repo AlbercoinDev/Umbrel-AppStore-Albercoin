@@ -8,7 +8,7 @@ services:
 
   server:
     # Pinned by digest: the workflow republishes the 0.1.13 tag on every push.
-    image: ghcr.io/albercoindev/machine-doctor:0.1.12@sha256:064a910377ae69de9cf66045754d4b6f89ddeb876fa359305f4cd4157928ddca
+    image: ghcr.io/albercoindev/machine-doctor:0.1.13@sha256:6d8de24fd717e9fcb31fd5a5fa716415eccfd3412caa96e34fe86caa8d519cc1
     hostname: machine-doctor-web
     init: true
     user: "0:0"

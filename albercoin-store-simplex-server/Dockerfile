@@ -1,4 +1,4 @@
-FROM ghcr.io/albercoindev/simplex-chat-cli:1.0.10@sha256:d67c1cc3af5389f8d8e32002e694eec325537dd1163b012374867424dce8db03 AS probe
+FROM ghcr.io/albercoindev/simplex-chat-cli:1.0.11@sha256:5e3c019bd92654976588b0eac2f4c0c4654bb20bb817a89149359b2804e3b697 AS probe
 FROM python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
 USER root
 LABEL org.opencontainers.image.version="0.1.0" org.opencontainers.image.title="SimpleX Server" io.albercoin.build="tor-check-6"

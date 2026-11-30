@@ -596,7 +596,7 @@ datadirs ni onions anteriores. Al actualizar:
 La app usa una imagen propia publicada en GHCR:
 
 ```
-ghcr.io/albercoindev/e-lite:0.1.0-alpha.29.26.4-01@sha256:c7b94da890fb6c623743c2b145fa78f8a6c3fd4e6f130bf9ca28538353b71778
+ghcr.io/albercoindev/e-lite:0.1.0-alpha.29.26.4-02@sha256:f505b0e0af6179465ab1069e5c6bbdf71cac8741919afeab0ea4fce393530403
 ```
 
 El workflow `.github/workflows/e-lite-image.yml` construye y publica la imagen
@@ -606,7 +606,7 @@ para `linux/amd64` al hacer push a `master` que toque esta app, o manualmente co
 Después de publicar, fija el digest en `docker-compose.yml`:
 
 ```yaml
-image: ghcr.io/albercoindev/e-lite:0.1.0-alpha.29.26.4-01@sha256:c7b94da890fb6c623743c2b145fa78f8a6c3fd4e6f130bf9ca28538353b71778
+image: ghcr.io/albercoindev/e-lite:0.1.0-alpha.29.26.4-02@sha256:f505b0e0af6179465ab1069e5c6bbdf71cac8741919afeab0ea4fce393530403
 ```
 
 La imagen base `python:3.15-slim` está fijada por digest.
@@ -633,7 +633,7 @@ docker run --rm -p 3000:3000 \
   -p 55111:55111 -p 55122:55122 \
   -p 55211:55211 -p 55222:55222 \
   -e DEVICE_DOMAIN_NAME=umbrel.local \
-  -v "$PWD/data-test:/data" ghcr.io/albercoindev/e-lite:0.1.0-alpha.29.26.4-01@sha256:c7b94da890fb6c623743c2b145fa78f8a6c3fd4e6f130bf9ca28538353b71778
+  -v "$PWD/data-test:/data" ghcr.io/albercoindev/e-lite:0.1.0-alpha.29.26.4-02@sha256:f505b0e0af6179465ab1069e5c6bbdf71cac8741919afeab0ea4fce393530403
 ```
 
 La primera vez descarga los tres componentes y pide elegir redes.

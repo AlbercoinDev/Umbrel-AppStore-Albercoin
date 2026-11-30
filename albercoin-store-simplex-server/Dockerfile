@@ -1,7 +1,7 @@
 FROM ghcr.io/albercoindev/simplex-chat-cli:1.0.10@sha256:d67c1cc3af5389f8d8e32002e694eec325537dd1163b012374867424dce8db03 AS probe
-FROM python:3.15-slim@sha256:65a65fc7b30b06cb6df4930fd4650697cb23f4c2698ab81fc87e4b031bc36928
+FROM python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
 USER root
-LABEL org.opencontainers.image.version="0.1.0" org.opencontainers.image.title="SimpleX Server" io.albercoin.build="tor-check-5"
+LABEL org.opencontainers.image.version="0.1.0" org.opencontainers.image.title="SimpleX Server" io.albercoin.build="tor-check-6"
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends tor gosu libgmp10 libssl3t64 zlib1g libtinfo6 libatomic1 libgomp1 libstdc++6 ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY --from=simplexchat/smp-server:v7.1.0@sha256:d84f2cca92fc0ce68028cd9a9f67c3176d06e35f7c3a2a3f2911be9428f82434 /usr/local/bin/smp-server /usr/local/bin/smp-server
 RUN pip install --no-cache-dir flask waitress qrcode pillow

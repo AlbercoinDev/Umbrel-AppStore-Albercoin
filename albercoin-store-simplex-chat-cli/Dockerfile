@@ -1,8 +1,8 @@
-FROM python:3.15-slim@sha256:65a65fc7b30b06cb6df4930fd4650697cb23f4c2698ab81fc87e4b031bc36928
+FROM python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
 ARG TARGETARCH
-ARG SIMPLEX_VERSION=v7.1.4
+ARG SIMPLEX_VERSION=v7.1.5
 LABEL org.opencontainers.image.title="SimpleX Chat CLI for Umbrel" \
-       org.opencontainers.image.version="1.0.10" \
+       org.opencontainers.image.version="1.0.11" \
       org.opencontainers.image.source="https://github.com/AlbercoinDev/Umbrel-AppStore-Albercoin" \
       org.opencontainers.image.licenses="AGPL-3.0-only"
 ENV DEBIAN_FRONTEND=noninteractive PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
@@ -11,11 +11,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 RUN set -eu; \
     case "$TARGETARCH" in \
-      amd64) arch=x86_64; hash=15a64d3fe75782900b3686aed0f635569b1f3526c47139ff30ac1ce1a50189ca ;; \
-      arm64) arch=aarch64; hash=424d9b8c2e46abc221be190475c9d5a71c78b779791f722de1a25325a1b15e5f ;; \
+      amd64) arch=x86_64; hash=c390d77490a8233ef7ddd83c755258df5b2f8b91e80da77847f70a74dc39e26d ;; \
+      arm64) arch=aarch64; hash=508ea0c8f98eaa3b44fcc3250e085909d4ba46655f040404cac637f29d238365 ;; \
       *) echo "Unsupported architecture: $TARGETARCH" >&2; exit 1 ;; \
     esac; \
-    test "$SIMPLEX_VERSION" = v7.1.4; \
+    test "$SIMPLEX_VERSION" = v7.1.5; \
     curl --fail --location --retry 3 "https://github.com/simplex-chat/simplex-chat/releases/download/${SIMPLEX_VERSION}/simplex-chat-ubuntu-24_04-${arch}" -o /usr/local/bin/simplex-chat; \
     echo "$hash  /usr/local/bin/simplex-chat" | sha256sum -c -; \
     chmod 755 /usr/local/bin/simplex-chat; \

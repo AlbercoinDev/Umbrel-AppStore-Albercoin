@@ -39,5 +39,6 @@ datos. Conserva una copia offline antes de actualizar una app preliminar.
 ## Publicación
 
 - Imagen: `ghcr.io/albercoindev/simplex-server:0.1.0-tor-check-6`.
+- Digest del índice multiarch: `sha256:79d16f17acc83e74c2368c07f1361e7fc00f123dcab7b708518f8701cbd9395f`.
 - Pruebas del workflow: unitarias, smoke SMP/Tor, instalación inicial y
   actualización conservando datos.

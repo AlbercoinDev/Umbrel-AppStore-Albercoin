@@ -12,7 +12,7 @@ folderAccess:
         readOnly: false
 category: bitcoin
 name: e-lite
-version: "0.1.0-alpha.29.26.4-01"
+version: "0.1.0-alpha.29.26.4-02"
 tagline: Servidor Electrum autónomo con Bitcoin Core incluido
 description: >-
   e-lite es un servidor Electrum 1.4–1.7 autónomo que incluye su propio Bitcoin Core
@@ -30,13 +30,10 @@ description: >-
   y ocupar mucho disco. El TLS usa un certificado autofirmado. Los puertos
   Electrum no tienen autenticación de clientes; úsalos solo en redes de confianza.
 releaseNotes: >-
-  Actualiza a e-lite 0.1.0-alpha.29.26.4. El banner del servidor se reestructura:
-  la caja READY tiene 50 columnas, el título «e-lite (Electrum-Lite)» va en su
-  propia línea y el aviso termina en «Wallet ready to use. Enjoy and be careful.».
-  El banner INDEXING lista versión, estado y red en líneas separadas. Ambos
-  empiezan con una línea en blanco para alinear con la etiqueta «Server Banner:»
-  de la wallet. Sin cambios en el protocolo, proveedores, plazos, índice ni caché;
-  Core 32.1 y Tor 16.0.1 no cambian.
+  Revisión 02 del paquete e-lite 0.1.0-alpha.29.26.4. Actualiza la base Python
+  del controlador a 3.15.2 sobre Debian 13. No cambian e-lite, Bitcoin Core
+  32.1 ni Tor 16.0.1; tampoco el protocolo, los proveedores, los plazos, el
+  índice ni la caché. No hace falta reindexar.
 developer: Albercoin
 website: https://github.com/AlbercoinDev/e-lite
 dependencies: []

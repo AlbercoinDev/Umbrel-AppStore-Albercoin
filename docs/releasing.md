@@ -24,7 +24,7 @@ e-lite únicamente distribuye binarios `x86_64`. Es una excepción deliberada al
 requisito multiarquitectura de Umbrel y está documentada en el README de la app.
 
 La imagen incluye el controlador web; e-lite, Bitcoin Core y Tor se descargan y
-verifican en el primer arranque. La etiqueta es `0.1.0-alpha.29.26.4-01` y el Compose
+verifican en el primer arranque. La etiqueta es `0.1.0-alpha.29.26.4-02` y el Compose
 fija el digest publicado. Un cambio de versión de e-lite, Core o Tor exige
 actualizar `src/elite/runtime.py` (versión, URL y SHA256), el manifiesto, la
 documentación y volver a publicar/fijar la imagen.
@@ -92,13 +92,14 @@ SimpleX Server dispone de un workflow manual independiente
 fija el digest multiarch publicado para la vista previa 0.1.0. El workflow prueba
 las imágenes en runners nativos AMD64/ARM64 antes de componer el índice. Antes
 de declararla estable, completar las verificaciones de su README en un nodo real.
-No se ha modificado la imagen de SimpleX Chat CLI.
+La compilación usa la imagen `simplex-chat-cli:1.0.11` para el CLI de
+diagnóstico.
 
-La compilación `tor-check-5` afina SimpleX Server sin incrementar la versión
+La compilación `tor-check-6` afina SimpleX Server sin incrementar la versión
 0.1.0. Conserva su propia etiqueta/digest y añade pruebas con Tor independiente.
 Como la detección de actualizaciones de Umbrel compara versiones, una instalación
 existente puede necesitar actualizarse explícitamente mediante su CLI. Consulta
-la [guía de actualización sin borrar datos](../albercoin-store-simplex-server/docs/tor-check-5.md).
+la [guía de actualización sin borrar datos](../albercoin-store-simplex-server/docs/tor-check-6.md).
 
 1. Confirmar el alcance y revisar el diff para no incluir secretos ni datos.
 2. Revisar versiones, notas de versión, referencias de imágenes y documentación.

@@ -9,7 +9,7 @@ permissions:
 
 env:
   IMAGE: ghcr.io/albercoindev/localsend-web
-  VERSION: "0.1.3"
+  VERSION: "0.1.4"
 
 jobs:
   check:

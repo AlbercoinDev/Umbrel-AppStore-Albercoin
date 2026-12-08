@@ -5,7 +5,7 @@ tu Umbrel. Habla el protocolo LocalSend v2.2 sobre HTTPS, se anuncia por
 multicast y permite enviar y recibir ficheros y mensajes de texto desde el
 navegador con la app oficial de LocalSend en móvil, tablet o escritorio.
 
-> **Estado: preview 0.1.3.** Es una primera versión para probar. No sustituye a
+> **Estado: preview 0.1.4.** Es una primera versión para probar. No sustituye a
 > la app oficial y algunas funciones todavía no están implementadas.
 
 ## Qué incluye

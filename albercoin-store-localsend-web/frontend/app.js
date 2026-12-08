@@ -98,6 +98,25 @@
     return response.json();
   }
 
+  async function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return;
+    }
+    // Umbrel serves the panel over plain HTTP on the LAN, where the async
+    // clipboard API is unavailable. Fall back to a temporary textarea.
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    const copied = document.execCommand("copy");
+    document.body.removeChild(area);
+    if (!copied) throw new Error("copy failed");
+  }
+
   function toast(message, kind = "") {
     const element = $("#toast");
     element.textContent = message;
@@ -485,7 +504,7 @@
         const transfer = transfers.find((item) => item.id === button.dataset.copyMessage);
         if (!transfer || !transfer.message) return;
         try {
-          await navigator.clipboard.writeText(transfer.message);
+          await copyText(transfer.message);
           toast("Mensaje copiado", "ok");
         } catch {
           toast("No se pudo copiar el mensaje", "error");
@@ -815,7 +834,7 @@
     $("#copy-destination").addEventListener("click", async () => {
       const destination = $("#destination-code").textContent || "/data/received";
       try {
-        await navigator.clipboard.writeText(destination);
+        await copyText(destination);
         toast("Ruta copiada", "ok");
       } catch {
         toast("No se pudo copiar la ruta", "error");

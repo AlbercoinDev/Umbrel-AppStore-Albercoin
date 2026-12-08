@@ -50,8 +50,8 @@ class PackageTests(unittest.TestCase):
         self.assertIn("LOCALSEND_HOSTNAME=${DEVICE_HOSTNAME:-umbrel}", self.compose)
 
     def test_version(self):
-        self.assertIn('version: "0.1.3"', self.manifest)
-        self.assertIn('VERSION: "0.1.3"', (ROOT.parent / ".github" / "workflows" / "localsend-web-image.yml").read_text())
+        self.assertIn('version: "0.1.4"', self.manifest)
+        self.assertIn('VERSION: "0.1.4"', (ROOT.parent / ".github" / "workflows" / "localsend-web-image.yml").read_text())
 
     def test_dockerfile(self):
         self.assertIn("FROM rust:1.97.1-bookworm", self.dockerfile)

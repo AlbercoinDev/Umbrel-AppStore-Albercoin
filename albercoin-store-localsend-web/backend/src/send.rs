@@ -82,6 +82,11 @@ pub fn spawn_send(
     cleanup: Option<PathBuf>,
 ) {
     let total: u64 = files.iter().map(|file| file.dto.size).sum();
+    let message = if files.len() == 1 {
+        files[0].dto.preview.clone()
+    } else {
+        None
+    };
     let entries: Vec<TransferFile> = files
         .iter()
         .map(|file| TransferFile {
@@ -106,6 +111,7 @@ pub fn spawn_send(
             done_bytes: 0,
             status: "preparing".to_string(),
             error: None,
+            message,
             started_at: now_secs(),
             finished_at: None,
         },
@@ -119,7 +125,15 @@ pub fn spawn_send(
     state.refresh();
 
     tokio::spawn(async move {
-        let result = run_send(&state, &transfer_id, &peer, files, pin.as_deref(), cancel.clone()).await;
+        let result = run_send(
+            &state,
+            &transfer_id,
+            &peer,
+            files,
+            pin.as_deref(),
+            cancel.clone(),
+        )
+        .await;
         state.sends.write().unwrap().remove(&transfer_id);
         if let Some(dir) = cleanup {
             let _ = std::fs::remove_dir_all(dir);
@@ -153,7 +167,9 @@ impl From<ClientError> for SendError {
             ClientError::StatusCode(err) => match err.status {
                 401 => SendError::PinRequired,
                 403 => SendError::Declined,
-                409 => SendError::Message("El receptor está ocupado con otra transferencia".to_string()),
+                409 => SendError::Message(
+                    "El receptor está ocupado con otra transferencia".to_string(),
+                ),
                 429 => SendError::Message("Demasiados intentos de PIN".to_string()),
                 status => SendError::Message(format!("El receptor respondió con estado {status}")),
             },
@@ -210,6 +226,11 @@ async fn run_send(
         .map_err(SendError::from)?;
 
     let Some(response) = prepared.response else {
+        // The receiver accepted the request without uploading files. This is
+        // how LocalSend acknowledges an inline text message.
+        for file in file_map.values() {
+            update_file(state, transfer_id, &file.id, "done", Some(file.size), None);
+        }
         set_status(state, transfer_id, "done", None);
         return Ok(());
     };
@@ -226,7 +247,12 @@ async fn run_send(
     }
 
     let mut file_ids: Vec<String> = response.files.keys().cloned().collect();
-    file_ids.sort_by_key(|id| file_map.get(id).map(|f| f.file_name.clone()).unwrap_or_default());
+    file_ids.sort_by_key(|id| {
+        file_map
+            .get(id)
+            .map(|f| f.file_name.clone())
+            .unwrap_or_default()
+    });
 
     let mut sent_bytes = 0u64;
     for file_id in file_ids {
@@ -285,14 +311,7 @@ async fn run_send(
         {
             Ok(()) => {
                 sent_bytes += file.size;
-                update_file(
-                    state,
-                    transfer_id,
-                    &file_id,
-                    "done",
-                    Some(file.size),
-                    None,
-                );
+                update_file(state, transfer_id, &file_id, "done", Some(file.size), None);
                 state.refresh();
             }
             Err(ClientError::Cancelled) => return Err(SendError::Cancelled),

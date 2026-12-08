@@ -128,6 +128,7 @@ code { background: var(--card-2); padding: 2px 6px; border-radius: 6px; font-siz
 .primary-button:disabled { opacity: .45; cursor: not-allowed; }
 .ghost-button { background: transparent; border-color: var(--border); color: var(--text); }
 .ghost-button:hover { border-color: var(--accent); color: var(--accent); }
+.ghost-button:disabled { opacity: .45; cursor: not-allowed; }
 .danger-button { background: rgba(248,113,113,.12); border-color: rgba(248,113,113,.35); color: #fecaca; }
 .link-button { background: none; border: none; color: var(--accent); padding: 0; }
 .link-button:hover { text-decoration: underline; }
@@ -249,6 +250,33 @@ input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px v
 .about-card { max-width: 760px; margin-top: 16px; }
 .about-card h2 { margin-top: 0; }
 .about-card p { margin: 8px 0; line-height: 1.6; }
+
+/* Messages and history */
+textarea {
+  width: 100%; resize: vertical; min-height: 78px;
+  background: var(--bg-2); color: var(--text);
+  border: 1px solid var(--border); border-radius: 11px;
+  padding: 11px 13px; outline: none; font: inherit;
+}
+textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.message-panel { margin-top: 16px; padding: 16px; }
+.section-head.compact { margin: 0 0 10px; }
+.message-panel .hint { margin-top: 0; flex: 1; }
+.message-panel .send-actions { align-items: center; }
+.ghost-button.small { padding: 7px 11px; font-size: 12px; }
+.transfer-message {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  margin-top: 10px; padding: 10px 12px; border-radius: 11px;
+  background: var(--accent-soft); border: 1px solid rgba(45, 212, 191, .22);
+}
+.transfer-message pre {
+  margin: 0; white-space: pre-wrap; overflow-wrap: anywhere;
+  font: inherit; color: var(--text);
+}
+.hint.warning { color: var(--warn); }
+.field-row { display: flex; gap: 8px; align-items: center; }
+.field-row input { flex: 1; }
+.preset-row { display: flex; flex-wrap: wrap; gap: 8px; margin: -6px 0 14px; }
 
 /* Toast */
 .toast {

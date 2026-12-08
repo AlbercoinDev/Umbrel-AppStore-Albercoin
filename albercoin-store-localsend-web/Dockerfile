@@ -39,7 +39,7 @@ RUN chmod +x /entrypoint.sh
 ENV DATA_DIR=/data \
     API_PORT=2196 \
     LOCALSEND_PORT=53317 \
-    LOCALSEND_DESTINATION=/downloads/LocalSend \
+    LOCALSEND_DESTINATION=/data/received \
     STATIC_DIR=/srv
 
 ENTRYPOINT ["/entrypoint.sh"]

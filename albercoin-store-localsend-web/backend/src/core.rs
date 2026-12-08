@@ -3,22 +3,17 @@
 //! The serve/event logic is adapted from the LocalSend CLI and the
 //! `serve` command submitted upstream (Apache-2.0, localsend/localsend).
 
-use crate::settings::QuickSave;
+use crate::settings::{QuickSave, MAX_MESSAGE_BYTES};
 use crate::state::{AppState, Peer, Transfer, TransferFile};
 use crate::util::{now_secs, unique_path};
-use localsend::discovery::{
-    DeviceIdentity, DiscoveryConfig, DiscoveryEvent, DiscoveredDevice,
-};
+use localsend::discovery::{DeviceIdentity, DiscoveredDevice, DiscoveryConfig, DiscoveryEvent};
 use localsend::http::dto_v2::RegisterDtoV2;
 use localsend::http::server::common::save::FileUploadTarget;
-use localsend::http::server::v2::{
-    PrepareUploadDecisionV2, ServerEventV2, SessionEndReasonV2,
-};
+use localsend::http::server::v2::{PrepareUploadDecisionV2, ServerEventV2, SessionEndReasonV2};
 use localsend::http::server::web::WebConfig;
 use localsend::http::server::{start_with_port, ServerConfigV2};
-use localsend::multicast::{
-    DEFAULT_MULTICAST_GROUP, DEFAULT_MULTICAST_GROUP_V6, DEFAULT_PORT,
-};
+use localsend::model::transfer::FileDto;
+use localsend::multicast::{DEFAULT_MULTICAST_GROUP, DEFAULT_MULTICAST_GROUP_V6, DEFAULT_PORT};
 use localsend::util::interface::InterfaceFilter;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -26,7 +21,9 @@ use std::time::{Duration, Instant};
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::interval;
 
-fn device_type_string(device_type: Option<localsend::model::discovery::DeviceType>) -> Option<String> {
+fn device_type_string(
+    device_type: Option<localsend::model::discovery::DeviceType>,
+) -> Option<String> {
     device_type.map(|value| format!("{value:?}"))
 }
 
@@ -79,7 +76,9 @@ fn upsert_peer_from_discovery(state: &Arc<AppState>, device: &DiscoveredDevice, 
         .insert(peer.fingerprint.clone(), peer);
 }
 
-fn transfer_files(files: &HashMap<String, localsend::model::transfer::FileDto>) -> Vec<TransferFile> {
+fn transfer_files(
+    files: &HashMap<String, localsend::model::transfer::FileDto>,
+) -> Vec<TransferFile> {
     let mut entries: Vec<TransferFile> = files
         .values()
         .map(|file| TransferFile {
@@ -93,6 +92,64 @@ fn transfer_files(files: &HashMap<String, localsend::model::transfer::FileDto>) 
         .collect();
     entries.sort_by(|a, b| a.name.cmp(&b.name));
     entries
+}
+
+/// LocalSend represents an inline text message as one text file with the
+/// message embedded in `preview`. This mirrors the official app's detection.
+fn message_preview(files: &HashMap<String, FileDto>) -> Option<String> {
+    if files.len() != 1 {
+        return None;
+    }
+    let file = files.values().next()?;
+    let file_type = file.file_type.to_ascii_lowercase();
+    if !(file_type == "text" || file_type.starts_with("text/")) {
+        return None;
+    }
+    if file.size > MAX_MESSAGE_BYTES {
+        return None;
+    }
+    let preview = file.preview.as_ref()?;
+    if preview.len() as u64 > MAX_MESSAGE_BYTES {
+        return None;
+    }
+    Some(preview.clone())
+}
+
+fn create_message_transfer(
+    state: &Arc<AppState>,
+    session_id: &str,
+    alias: &str,
+    fingerprint: &str,
+    files: &HashMap<String, FileDto>,
+    message: String,
+) {
+    let mut entries = transfer_files(files);
+    for entry in entries.iter_mut() {
+        entry.status = "done".to_string();
+        entry.received = entry.size;
+    }
+    let total = entries.iter().map(|file| file.size).sum();
+    let transfer = Transfer {
+        id: session_id.to_string(),
+        session_id: session_id.to_string(),
+        direction: "receive".to_string(),
+        peer_alias: alias.to_string(),
+        peer_fingerprint: fingerprint.to_string(),
+        files: entries,
+        total_bytes: total,
+        done_bytes: total,
+        status: "done".to_string(),
+        error: None,
+        message: Some(message),
+        started_at: now_secs(),
+        finished_at: Some(now_secs()),
+    };
+    state
+        .transfers
+        .write()
+        .unwrap()
+        .insert(session_id.to_string(), transfer);
+    state.refresh();
 }
 
 fn create_receive_transfer(
@@ -116,6 +173,7 @@ fn create_receive_transfer(
         done_bytes: 0,
         status: "receiving".to_string(),
         error: None,
+        message: None,
         started_at: now_secs(),
         finished_at: None,
     };
@@ -181,10 +239,10 @@ async fn server_events(state: Arc<AppState>, mut rx: mpsc::Receiver<ServerEventV
                 let fingerprint = sender_fingerprint
                     .clone()
                     .unwrap_or_else(|| info.fingerprint.clone());
-                upsert_peer_from_register(&state, &ip.to_string(), &info, true, false);
-
                 let settings = state.settings.read().unwrap().clone();
                 let known = state.peers.read().unwrap().contains_key(&fingerprint);
+                upsert_peer_from_register(&state, &ip.to_string(), &info, true, false);
+                let message = message_preview(&files);
                 let accept = match settings.quick_save {
                     QuickSave::All => true,
                     QuickSave::Paired => known,
@@ -192,15 +250,35 @@ async fn server_events(state: Arc<AppState>, mut rx: mpsc::Receiver<ServerEventV
                 };
 
                 if accept {
-                    let ids: HashSet<String> = files.keys().cloned().collect();
-                    if decision_tx.send(PrepareUploadDecisionV2::Accept(ids)).is_ok() {
-                        create_receive_transfer(
-                            &state,
-                            &session_id,
-                            &info.alias,
-                            &fingerprint,
-                            &files,
-                        );
+                    if let Some(message) = message.clone() {
+                        // The official app accepts no files for an inline message.
+                        if decision_tx
+                            .send(PrepareUploadDecisionV2::Accept(HashSet::new()))
+                            .is_ok()
+                        {
+                            create_message_transfer(
+                                &state,
+                                &session_id,
+                                &info.alias,
+                                &fingerprint,
+                                &files,
+                                message,
+                            );
+                        }
+                    } else {
+                        let ids: HashSet<String> = files.keys().cloned().collect();
+                        if decision_tx
+                            .send(PrepareUploadDecisionV2::Accept(ids))
+                            .is_ok()
+                        {
+                            create_receive_transfer(
+                                &state,
+                                &session_id,
+                                &info.alias,
+                                &fingerprint,
+                                &files,
+                            );
+                        }
                     }
                 } else {
                     let entries = transfer_files(&files);
@@ -213,6 +291,7 @@ async fn server_events(state: Arc<AppState>, mut rx: mpsc::Receiver<ServerEventV
                         files: entries,
                         total_bytes: total,
                         created_at: now_secs(),
+                        message,
                         decision: Some(decision_tx),
                     };
                     state
@@ -327,7 +406,8 @@ fn handle_file_upload(
             {
                 let mut transfers = state.transfers.write().unwrap();
                 if let Some(transfer) = transfers.get_mut(&transfer_id) {
-                    if let Some(entry) = transfer.files.iter_mut().find(|entry| entry.id == file_id) {
+                    if let Some(entry) = transfer.files.iter_mut().find(|entry| entry.id == file_id)
+                    {
                         match result {
                             Ok(()) => {
                                 entry.status = "done".to_string();
@@ -456,10 +536,7 @@ pub async fn start_discovery(state: Arc<AppState>) {
 }
 
 /// Resolve a peer from the current store or probe `ip:port` directly.
-pub async fn resolve_peer(
-    state: &Arc<AppState>,
-    reference: &str,
-) -> anyhow::Result<Peer> {
+pub async fn resolve_peer(state: &Arc<AppState>, reference: &str) -> anyhow::Result<Peer> {
     if let Some(peer) = state.peers.read().unwrap().get(reference).cloned() {
         return Ok(peer);
     }
@@ -517,4 +594,3 @@ pub async fn resolve_peer(
     state.refresh();
     Ok(peer)
 }
-

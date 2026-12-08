@@ -47,7 +47,7 @@
       <header class="topbar">
         <div>
           <h1 id="view-title">Enviar</h1>
-          <p id="view-subtitle" class="subtitle">Comparte ficheros con dispositivos de tu red</p>
+          <p id="view-subtitle" class="subtitle">Comparte ficheros y mensajes con dispositivos de tu red</p>
         </div>
         <div class="top-actions">
           <span id="status-pill" class="pill pill-wait">Conectando…</span>
@@ -89,14 +89,29 @@
           <div id="upload-progress" class="progress hidden"><div id="upload-bar" class="progress-bar"></div></div>
         </div>
 
+        <div class="message-panel card">
+          <div class="section-head compact">
+            <h2>Enviar un mensaje</h2>
+          </div>
+          <textarea id="message-text" rows="3" maxlength="20000" placeholder="Escribe un mensaje de texto…"></textarea>
+          <div class="send-actions">
+            <span class="hint">Se mostrará como mensaje en LocalSend. Más de 16 KB se envía como fichero .txt.</span>
+            <button id="send-message-button" class="primary-button" disabled>Enviar mensaje</button>
+          </div>
+        </div>
+
         <div class="section-head">
           <h2>Envíos recientes</h2>
+          <div class="section-actions">
+            <button id="clear-send-history" class="ghost-button small" disabled>Vaciar</button>
+          </div>
         </div>
         <div id="send-transfers" class="transfer-list"></div>
       </section>
 
       <section id="view-receive" class="view">
         <div id="receive-status" class="cards"></div>
+        <p class="hint">El receptor funciona aunque cierres esta pestaña: los contenedores siguen activos en Umbrel.</p>
 
         <div class="section-head">
           <h2>Solicitudes pendientes</h2>
@@ -105,6 +120,9 @@
 
         <div class="section-head">
           <h2>Recepciones recientes</h2>
+          <div class="section-actions">
+            <button id="clear-receive-history" class="ghost-button small" disabled>Vaciar</button>
+          </div>
         </div>
         <div id="receive-transfers" class="transfer-list"></div>
       </section>
@@ -116,7 +134,11 @@
             <button id="files-refresh" class="ghost-button">Actualizar</button>
           </div>
         </div>
-        <p class="hint">Se guardan en <code id="destination-code">/downloads/LocalSend</code> y también aparecen en Descargas de Umbrel.</p>
+        <p class="hint">
+          Se guardan en <code id="destination-code">/data/received</code>
+          <button id="copy-destination" class="link-button">copiar ruta</button>
+        </p>
+        <p id="legacy-note" class="hint warning hidden"></p>
         <div id="files-list" class="file-list"></div>
       </section>
 
@@ -125,7 +147,11 @@
           <h2>Dispositivo</h2>
           <label class="field">
             <span>Alias</span>
-            <input id="settings-alias" type="text" maxlength="64" placeholder="Umbrel">
+            <div class="field-row">
+              <input id="settings-alias" type="text" maxlength="64" placeholder="umbrel-home-7k2f">
+              <button id="random-alias" class="ghost-button small" type="button">Aleatorio</button>
+            </div>
+            <small>Por defecto se usa el nombre de la máquina y un sufijo aleatorio. Puedes cambiarlo.</small>
           </label>
           <label class="field">
             <span>PIN para recibir</span>
@@ -148,8 +174,28 @@
             </select>
           </label>
           <label class="field">
-            <span>Destino</span>
-            <input id="settings-destination" type="text" readonly>
+            <span>Carpeta de recepción</span>
+            <input id="settings-destination" type="text" placeholder="/data/received">
+            <small>
+              Dentro de <code>/data</code> (datos de la app) o <code>/downloads</code>
+              (Descargas de Umbrel). Los ficheros ya recibidos no se mueven.
+            </small>
+          </label>
+          <div class="preset-row">
+            <button class="ghost-button small" type="button" data-destination="/data/received">Carpeta interna</button>
+            <button class="ghost-button small" type="button" data-destination="/downloads/LocalSend">Descargas de Umbrel</button>
+          </div>
+          <p id="settings-storage-warning" class="hint warning"></p>
+
+          <label class="field mt">
+            <span>Borrar historial automáticamente</span>
+            <select id="settings-history-retention">
+              <option value="1">1 día</option>
+              <option value="7">7 días</option>
+              <option value="30">30 días</option>
+              <option value="0">Nunca (solo al reiniciar)</option>
+            </select>
+            <small>El historial vive en memoria. Borrar un registro no borra el fichero recibido.</small>
           </label>
 
           <div class="settings-actions">

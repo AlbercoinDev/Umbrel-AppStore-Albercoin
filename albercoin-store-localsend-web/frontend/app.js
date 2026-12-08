@@ -9,6 +9,7 @@
     transfers: [],
     pending: [],
     files: [],
+    filesMeta: null,
     selectedPeer: null,
     pickedFiles: [],
     view: "send",
@@ -18,10 +19,10 @@
   };
 
   const viewMeta = {
-    send: ["Enviar", "Comparte ficheros con dispositivos de tu red"],
+    send: ["Enviar", "Comparte ficheros y mensajes con dispositivos de tu red"],
     receive: ["Recibir", "Estado del receptor y solicitudes entrantes"],
     files: ["Ficheros", "Descarga lo que han enviado a tu Umbrel"],
-    settings: ["Ajustes", "Alias, PIN y comportamiento del receptor"],
+    settings: ["Ajustes", "Alias, PIN, almacenamiento e historial"],
   };
 
   const quickSaveLabels = {
@@ -211,7 +212,8 @@
       : "—";
     $("#pending-badge").classList.toggle("hidden", state.pending.length === 0);
     $("#pending-badge").textContent = String(state.pending.length);
-    $("#destination-code").textContent = settings.destination || "/downloads/LocalSend";
+    $("#destination-code").textContent = settings.destination || "/data/received";
+    renderLegacyNote();
 
     renderPeers();
     renderStatusCards();
@@ -220,6 +222,20 @@
     renderSettings();
     if (state.view === "files") renderFiles();
     updateSendButton();
+  }
+
+  function renderLegacyNote() {
+    const note = $("#legacy-note");
+    if (!note) return;
+    const meta = state.filesMeta;
+    if (meta && meta.legacyDestination && meta.legacyFiles > 0) {
+      note.textContent =
+        `Hay ${meta.legacyFiles} fichero(s) antiguos en ${meta.legacyDestination}. ` +
+        "Siguen ahí y no se han movido; cambia temporalmente la carpeta de recepción para verlos.";
+      note.classList.remove("hidden");
+    } else {
+      note.classList.add("hidden");
+    }
   }
 
   function renderPeers() {
@@ -313,6 +329,9 @@
         const files = (pending.files || [])
           .map((file) => `<li>${esc(file.name)} · ${formatBytes(file.size)}</li>`)
           .join("");
+        const message = pending.message
+          ? `<div class="transfer-message"><pre>${esc(pending.message)}</pre></div>`
+          : "";
         return `<div class="pending" data-id="${esc(pending.id)}">
           <div class="pending-head">
             <div>
@@ -321,7 +340,8 @@
             </div>
             <span class="transfer-status">Pendiente</span>
           </div>
-          <ul class="pending-files">${files}</ul>
+          ${message}
+          ${pending.message ? "" : `<ul class="pending-files">${files}</ul>`}
           <div class="pending-actions">
             <button class="primary-button" data-action="accept">Aceptar</button>
             <button class="ghost-button" data-action="decline">Rechazar</button>
@@ -360,6 +380,21 @@
       state.transfers.filter((transfer) => transfer.direction === "receive"),
       "Sin recepciones todavía."
     );
+    updateHistoryButtons();
+  }
+
+  function updateHistoryButtons() {
+    const finished = state.transfers.filter(
+      (transfer) => !["preparing", "sending", "receiving"].includes(transfer.status)
+    );
+    const sendButton = $("#clear-send-history");
+    const receiveButton = $("#clear-receive-history");
+    if (sendButton) {
+      sendButton.disabled = !finished.some((transfer) => transfer.direction === "send");
+    }
+    if (receiveButton) {
+      receiveButton.disabled = !finished.some((transfer) => transfer.direction === "receive");
+    }
   }
 
   function renderTransferList(container, transfers, emptyText) {
@@ -373,12 +408,20 @@
         const percent = transfer.totalBytes
           ? Math.min(100, Math.round((transfer.doneBytes / transfer.totalBytes) * 100))
           : 0;
-        const files = (transfer.files || [])
-          .slice(0, 6)
-          .map((file) => `<li><span>${esc(file.name)}</span><span>${formatBytes(file.size)}</span></li>`)
-          .join("");
+        const message = transfer.message
+          ? `<div class="transfer-message">
+              <pre>${esc(transfer.message)}</pre>
+              <button class="link-button" data-copy-message="${esc(transfer.id)}">Copiar</button>
+            </div>`
+          : "";
+        const files = transfer.message
+          ? ""
+          : (transfer.files || [])
+              .slice(0, 6)
+              .map((file) => `<li><span>${esc(file.name)}</span><span>${formatBytes(file.size)}</span></li>`)
+              .join("");
         const more =
-          transfer.files && transfer.files.length > 6
+          !transfer.message && transfer.files && transfer.files.length > 6
             ? `<li><span>… y ${transfer.files.length - 6} más</span><span></span></li>`
             : "";
         const status = transfer.status || "pending";
@@ -387,6 +430,9 @@
           transfer.direction === "send" && active
             ? `<button class="ghost-button" data-cancel="${esc(transfer.id)}">Cancelar</button>`
             : "";
+        const remove = !active
+          ? `<button class="ghost-button" data-delete="${esc(transfer.id)}">Borrar registro</button>`
+          : "";
         return `<div class="transfer">
           <div class="transfer-head">
             <div>
@@ -395,10 +441,11 @@
             </div>
             <span class="transfer-status ${esc(status)}">${esc(statusLabels[status] || status)}</span>
           </div>
-          <div class="progress"><div class="progress-bar" style="width:${percent}%"></div></div>
-          <ul class="transfer-files">${files}${more}</ul>
+          ${message}
+          ${transfer.message ? "" : `<div class="progress"><div class="progress-bar" style="width:${percent}%"></div></div>`}
+          ${transfer.message ? "" : `<ul class="transfer-files">${files}${more}</ul>`}
           ${transfer.error ? `<p class="hint" style="color:var(--danger)">${esc(transfer.error)}</p>` : ""}
-          <div class="transfer-actions">${cancel}</div>
+          <div class="transfer-actions">${cancel}${remove}</div>
         </div>`;
       })
       .join("");
@@ -416,12 +463,44 @@
         }
       });
     });
+
+    container.querySelectorAll("[data-delete]").forEach((button) => {
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        try {
+          await api(`/api/transfers/${encodeURIComponent(button.dataset.delete)}`, {
+            method: "DELETE",
+          });
+          toast("Registro borrado (el fichero no se toca)", "ok");
+          await loadState();
+        } catch (error) {
+          toast(error.message, "error");
+          button.disabled = false;
+        }
+      });
+    });
+
+    container.querySelectorAll("[data-copy-message]").forEach((button) => {
+      button.addEventListener("click", async () => {
+        const transfer = transfers.find((item) => item.id === button.dataset.copyMessage);
+        if (!transfer || !transfer.message) return;
+        try {
+          await navigator.clipboard.writeText(transfer.message);
+          toast("Mensaje copiado", "ok");
+        } catch {
+          toast("No se pudo copiar el mensaje", "error");
+        }
+      });
+    });
   }
 
   async function loadFiles() {
     try {
       const data = await api("/api/files");
       state.files = data.files || [];
+      state.filesMeta = data;
+      $("#destination-code").textContent = data.destination || state.data?.settings?.destination || "/data/received";
+      renderLegacyNote();
       renderFiles();
     } catch (error) {
       $("#files-list").innerHTML = `<div class="empty-state">${esc(error.message)}</div>`;
@@ -456,7 +535,11 @@
     $("#settings-pin").value = settings.pin || "";
     $("#settings-send-pin").value = settings.sendPin || "";
     $("#settings-quick-save").value = settings.quickSave || "all";
-    $("#settings-destination").value = settings.destination || "";
+    $("#settings-destination").value = settings.destination || "/data/received";
+    $("#settings-history-retention").value = String(settings.historyRetentionDays ?? 7);
+    const warning = $("#settings-storage-warning");
+    warning.textContent = settings.storageWarning || "";
+    warning.classList.toggle("hidden", !settings.storageWarning);
     $("#about-version").textContent = (state.data.app && state.data.app.version) || "—";
     state.settingsDirty = false;
   }
@@ -472,6 +555,10 @@
     button.disabled = !ready;
     const count = state.pickedFiles.length;
     button.textContent = count > 1 ? `Enviar ${count} ficheros` : "Enviar";
+
+    const messageButton = $("#send-message-button");
+    const text = $("#message-text").value.trim();
+    messageButton.disabled = !(state.selectedPeer && text);
   }
 
   function renderPicked() {
@@ -564,12 +651,45 @@
     xhr.send(form);
   }
 
+  async function sendMessage() {
+    if (!state.selectedPeer) return;
+    const peer = state.peers.find((item) => item.fingerprint === state.selectedPeer);
+    const text = $("#message-text").value;
+    if (!peer || !text.trim()) return;
+
+    const bytes = new TextEncoder().encode(text).length;
+    if (bytes > 16 * 1024) {
+      toast("El mensaje supera 16 KB: se enviará como fichero .txt", "ok");
+    }
+
+    const form = new FormData();
+    form.append("peer", peer.fingerprint);
+    const pin = $("#send-pin").value.trim();
+    if (pin) form.append("pin", pin);
+    form.append("text", text);
+
+    const button = $("#send-message-button");
+    button.disabled = true;
+    try {
+      await api("/api/send", { method: "POST", body: form });
+      toast(`Mensaje enviado a ${peer.alias}`, "ok");
+      $("#message-text").value = "";
+      updateSendButton();
+      await loadState();
+    } catch (error) {
+      toast(error.message, "error");
+      button.disabled = false;
+    }
+  }
+
   async function saveSettings() {
     const body = {
       alias: $("#settings-alias").value.trim(),
       pin: $("#settings-pin").value.trim(),
       sendPin: $("#settings-send-pin").value.trim(),
       quickSave: $("#settings-quick-save").value,
+      destination: $("#settings-destination").value.trim(),
+      historyRetentionDays: Number($("#settings-history-retention").value),
     };
     const button = $("#settings-save");
     button.disabled = true;
@@ -666,16 +786,71 @@
     });
 
     $("#send-button").addEventListener("click", sendFiles);
+    $("#message-text").addEventListener("input", updateSendButton);
+    $("#send-message-button").addEventListener("click", sendMessage);
     $("#settings-save").addEventListener("click", saveSettings);
     $("#files-refresh").addEventListener("click", loadFiles);
 
-    ["settings-alias", "settings-pin", "settings-send-pin", "settings-quick-save"].forEach(
-      (id) => {
-        $(`#${id}`).addEventListener("input", () => {
-          state.settingsDirty = true;
-        });
+    $("#clear-send-history").addEventListener("click", () => clearHistory("send"));
+    $("#clear-receive-history").addEventListener("click", () => clearHistory("receive"));
+
+    $("#random-alias").addEventListener("click", async () => {
+      try {
+        const result = await api("/api/settings/alias/random", { method: "POST" });
+        $("#settings-alias").value = result.alias || "";
+        state.settingsDirty = true;
+        toast("Alias aleatorio generado. Pulsa Guardar para aplicarlo.", "ok");
+      } catch (error) {
+        toast(error.message, "error");
       }
-    );
+    });
+
+    $$("[data-destination]").forEach((button) => {
+      button.addEventListener("click", () => {
+        $("#settings-destination").value = button.dataset.destination;
+        state.settingsDirty = true;
+      });
+    });
+
+    $("#copy-destination").addEventListener("click", async () => {
+      const destination = $("#destination-code").textContent || "/data/received";
+      try {
+        await navigator.clipboard.writeText(destination);
+        toast("Ruta copiada", "ok");
+      } catch {
+        toast("No se pudo copiar la ruta", "error");
+      }
+    });
+
+    [
+      "settings-alias",
+      "settings-pin",
+      "settings-send-pin",
+      "settings-quick-save",
+      "settings-destination",
+      "settings-history-retention",
+    ].forEach((id) => {
+      $(`#${id}`).addEventListener("input", () => {
+        state.settingsDirty = true;
+      });
+      $(`#${id}`).addEventListener("change", () => {
+        state.settingsDirty = true;
+      });
+    });
+  }
+
+  async function clearHistory(direction) {
+    const label = direction === "send" ? "envíos" : "recepciones";
+    if (!window.confirm(`¿Vaciar el registro de ${label}? Los ficheros no se borran.`)) {
+      return;
+    }
+    try {
+      const result = await api(`/api/transfers?direction=${direction}`, { method: "DELETE" });
+      toast(`${result.removed} registro(s) borrados`, "ok");
+      await loadState();
+    } catch (error) {
+      toast(error.message, "error");
+    }
   }
 
   async function boot() {

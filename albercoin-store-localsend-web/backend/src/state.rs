@@ -1,5 +1,6 @@
 use crate::identity::Identity;
-use crate::settings::Settings;
+use crate::settings::{Settings, MAX_HISTORY_PER_DIRECTION};
+use crate::util::now_secs;
 use localsend::discovery::DiscoveryHandle;
 use localsend::http::server::v2::PrepareUploadDecisionV2;
 use localsend::http::server::ServerHandle;
@@ -51,6 +52,9 @@ pub struct Transfer {
     pub done_bytes: u64,
     pub status: String,
     pub error: Option<String>,
+    /// Full text of an inline LocalSend message, when this transfer is one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
     pub started_at: u64,
     pub finished_at: Option<u64>,
 }
@@ -63,6 +67,8 @@ pub struct Pending {
     pub files: Vec<TransferFile>,
     pub total_bytes: u64,
     pub created_at: u64,
+    /// Set when the request is an inline text message rather than files.
+    pub message: Option<String>,
     pub decision: Option<oneshot::Sender<PrepareUploadDecisionV2>>,
 }
 
@@ -129,12 +135,54 @@ impl AppState {
         self.emit("refresh", None);
     }
 
+    fn is_active(transfer: &Transfer) -> bool {
+        matches!(
+            transfer.status.as_str(),
+            "preparing" | "sending" | "receiving"
+        )
+    }
+
+    /// Drop old finished records. Received files are never touched.
+    pub fn purge_history(&self) {
+        let retention_days = self.settings.read().unwrap().history_retention_days;
+        let cutoff = if retention_days == 0 {
+            None
+        } else {
+            Some(now_secs().saturating_sub(retention_days.saturating_mul(86_400)))
+        };
+        let mut transfers = self.transfers.write().unwrap();
+        if let Some(cutoff) = cutoff {
+            transfers.retain(|_, transfer| {
+                Self::is_active(transfer)
+                    || transfer
+                        .finished_at
+                        .map(|finished| finished >= cutoff)
+                        .unwrap_or(true)
+            });
+        }
+        for direction in ["send", "receive"] {
+            let mut finished: Vec<(String, u64)> = transfers
+                .iter()
+                .filter(|(_, transfer)| {
+                    transfer.direction == direction && !Self::is_active(transfer)
+                })
+                .map(|(id, transfer)| (id.clone(), transfer.started_at))
+                .collect();
+            finished.sort_by(|a, b| b.1.cmp(&a.1));
+            for (id, _) in finished.into_iter().skip(MAX_HISTORY_PER_DIRECTION) {
+                transfers.remove(&id);
+            }
+        }
+    }
+
     pub fn snapshot(&self) -> serde_json::Value {
+        self.purge_history();
         let settings = self.settings.read().unwrap().clone();
         let identity = self.identity.read().unwrap().clone();
         let mut peers: Vec<Peer> = self.peers.read().unwrap().values().cloned().collect();
         peers.sort_by(|a, b| a.alias.to_lowercase().cmp(&b.alias.to_lowercase()));
-        let mut transfers: Vec<Transfer> = self.transfers.read().unwrap().values().cloned().collect();
+        let mut transfers: Vec<Transfer> =
+            self.transfers.read().unwrap().values().cloned().collect();
         transfers.sort_by(|a, b| b.started_at.cmp(&a.started_at));
         let pending: Vec<serde_json::Value> = self
             .pending
@@ -150,6 +198,7 @@ impl AppState {
                     "files": p.files,
                     "totalBytes": p.total_bytes,
                     "createdAt": p.created_at,
+                    "message": p.message,
                 })
             })
             .collect();
@@ -183,12 +232,15 @@ impl AppState {
             },
             "settings": {
                 "alias": settings.alias,
+                "aliasCustom": settings.alias_custom,
                 "pinSet": settings.pin_opt().is_some(),
                 "pin": settings.pin_opt(),
                 "sendPinSet": settings.send_pin_opt().is_some(),
                 "sendPin": settings.send_pin_opt(),
                 "quickSave": settings.quick_save,
                 "destination": settings.destination,
+                "historyRetentionDays": settings.history_retention_days,
+                "storageWarning": settings.storage_warning,
                 "port": settings.port,
             },
             "peers": peers,

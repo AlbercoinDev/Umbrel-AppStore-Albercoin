@@ -29,11 +29,7 @@ fn load_api_token(data_dir: &std::path::Path) -> anyhow::Result<String> {
             return Ok(token);
         }
     }
-    let token = format!(
-        "{}{}",
-        Uuid::new_v4().simple(),
-        Uuid::new_v4().simple()
-    );
+    let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
     #[cfg(unix)]
     {
         use std::io::Write;
@@ -65,7 +61,6 @@ async fn main() -> anyhow::Result<()> {
         .with_context(|| format!("Could not create {}", data_dir.display()))?;
 
     let settings = Settings::load(&data_dir)?;
-    std::fs::create_dir_all(settings.destination_path())?;
 
     let identity = Identity::load_or_generate(&data_dir, settings.alias.clone(), settings.port)?;
     let api_token = load_api_token(&data_dir)?;
@@ -82,13 +77,7 @@ async fn main() -> anyhow::Result<()> {
             srv.is_dir().then_some(srv)
         });
 
-    let state = AppState::new(
-        identity,
-        settings,
-        api_token,
-        data_dir.clone(),
-        static_dir,
-    );
+    let state = AppState::new(identity, settings, api_token, data_dir.clone(), static_dir);
 
     match core::start_core(state.clone()).await {
         Ok(()) => {}
@@ -97,6 +86,19 @@ async fn main() -> anyhow::Result<()> {
         }
     }
     core::start_discovery(state.clone()).await;
+
+    state.purge_history();
+    tokio::spawn({
+        let state = state.clone();
+        async move {
+            let mut tick = tokio::time::interval(std::time::Duration::from_secs(3600));
+            tick.tick().await;
+            loop {
+                tick.tick().await;
+                state.purge_history();
+            }
+        }
+    });
 
     let api_port: u16 = std::env::var("API_PORT")
         .ok()
@@ -111,4 +113,3 @@ async fn main() -> anyhow::Result<()> {
     axum::serve(listener, app).await?;
     Ok(())
 }
-

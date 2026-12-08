@@ -2,7 +2,7 @@ manifestVersion: 1.1
 id: albercoin-store-localsend-web
 category: files
 name: LocalSend Web
-version: "0.1.2"
+version: "0.1.3"
 tagline: Cliente web no oficial de LocalSend para tu Umbrel
 icon: https://raw.githubusercontent.com/AlbercoinDev/Umbrel-AppStore-Albercoin/master/albercoin-store-localsend-web/icon.png
 description: >-
@@ -13,26 +13,30 @@ description: >-
 
   El receptor habla LocalSend v2.2 sobre HTTPS, se anuncia por multicast y
   acepta transferencias automáticamente (Quick Save) o bajo solicitud. Puedes
-  definir un PIN opcional para recibir. Los ficheros recibidos se guardan en
-  `Downloads/LocalSend` y aparecen en Descargas de Umbrel.
+  definir un PIN opcional para recibir. Los ficheros se guardan por defecto en
+  la carpeta interna de la app (`data/received`) y puedes cambiarla en Ajustes
+  a otra subcarpeta de los datos de la app o de Descargas de Umbrel.
 
 
-  Desde la pantalla Enviar puedes elegir ficheros del navegador y enviarlos a
-  un dispositivo descubierto o añadido a mano por IP (útil para Tailscale,
-  donde no hay multicast). También puedes configurar un PIN de envío para
-  receptores protegidos.
+  Desde la pantalla Enviar puedes elegir ficheros del navegador o escribir un
+  mensaje de texto y enviarlo a un dispositivo descubierto o añadido a mano por
+  IP (útil para Tailscale, donde no hay multicast). También puedes configurar un
+  PIN de envío para receptores protegidos. El alias por defecto combina el
+  nombre de la máquina con un sufijo aleatorio, y puedes cambiarlo cuando
+  quieras. El historial se puede vaciar y se limpia automáticamente.
 
 
   Límites de esta preview: no es la app oficial; no hay transferencias por Tor
   (solo el panel es accesible por la .onion); la recepción automática está
   activada por defecto. Es una primera versión para probar en tu Umbrel.
 releaseNotes: >-
-  0.1.2 corrige el arranque del receptor en umbrelOS: el backend prepara
-  `/downloads/LocalSend` y `/data` como root y después baja a uid 1000, y el
-  frontend puede leer el token compartido. La imagen 0.1.1 incluye el
-  entrypoint corregido. Incluye la preview: recepción LocalSend v2.2 con Quick
-  Save y PIN, envío desde el navegador, descubrimiento LAN, favoritos manuales
-  por IP, listado y descarga de ficheros, y ajustes de alias y PIN.
+  0.1.3 añade alias automático con sufijo aleatorio, envío y recepción de
+  mensajes de texto inline, borrado manual y limpieza automática del historial,
+  y una carpeta de recepción interna por defecto (`/data/received`) editable
+  desde Ajustes. Los ficheros antiguos de `Downloads/LocalSend` se quedan donde
+  están. El receptor sigue funcionando en segundo plano aunque cierres la
+  interfaz. Mantiene la recepción LocalSend v2.2 con Quick Save y PIN, el envío
+  de ficheros desde el navegador, el descubrimiento LAN y los favoritos por IP.
 developer: Albercoin
 website: https://github.com/AlbercoinDev/Umbrel-AppStore-Albercoin
 dependencies: []

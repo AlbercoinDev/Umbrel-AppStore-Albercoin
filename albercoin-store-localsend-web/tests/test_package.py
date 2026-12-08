@@ -42,11 +42,16 @@ class PackageTests(unittest.TestCase):
                 f"image is not pinned by tag+digest: {image}",
             )
 
-    def test_downloads(self):
+    def test_storage(self):
         self.assertIn(
             "${UMBREL_ROOT}/data/storage/downloads:/downloads", self.compose
         )
-        self.assertIn("LOCALSEND_DESTINATION=/downloads/LocalSend", self.compose)
+        self.assertIn("LOCALSEND_DESTINATION=/data/received", self.compose)
+        self.assertIn("LOCALSEND_HOSTNAME=${DEVICE_HOSTNAME:-umbrel}", self.compose)
+
+    def test_version(self):
+        self.assertIn('version: "0.1.3"', self.manifest)
+        self.assertIn('VERSION: "0.1.3"', (ROOT.parent / ".github" / "workflows" / "localsend-web-image.yml").read_text())
 
     def test_dockerfile(self):
         self.assertIn("FROM rust:1.97.1-bookworm", self.dockerfile)

@@ -8,9 +8,15 @@ case "${1:-backend}" in
     # umbrelOS mounts the shared Downloads folder with an owner that may not be
     # uid 1000. Create our subfolder as root, hand it (and app data) to the
     # unprivileged runtime user, then drop privileges.
-    mkdir -p "$DATA_DIR" "${LOCALSEND_DESTINATION:-/downloads/LocalSend}"
+    mkdir -p "$DATA_DIR" "${LOCALSEND_DESTINATION:-/data/received}"
+    # Prepare the shared Downloads subfolder as root too: it is offered as a
+    # preset in the UI, and uid 1000 usually cannot create it under /downloads.
+    if [ -d /downloads ]; then
+      mkdir -p /downloads/LocalSend
+      chown -R 1000:1000 /downloads/LocalSend 2>/dev/null || true
+    fi
     chown -R 1000:1000 "$DATA_DIR" 2>/dev/null || true
-    chown -R 1000:1000 "${LOCALSEND_DESTINATION:-/downloads/LocalSend}" 2>/dev/null || true
+    chown -R 1000:1000 "${LOCALSEND_DESTINATION:-/data/received}" 2>/dev/null || true
     if command -v gosu >/dev/null 2>&1; then
       exec gosu 1000:1000 /usr/local/bin/localsend-web
     fi

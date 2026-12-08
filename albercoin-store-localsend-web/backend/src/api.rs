@@ -1,7 +1,7 @@
 use crate::core::resolve_peer;
 use crate::files::{list_files, resolve_file};
 use crate::send::{spawn_send, SendFile};
-use crate::settings::QuickSave;
+use crate::settings::{generate_alias, validate_destination, QuickSave, MAX_MESSAGE_BYTES};
 use crate::state::{AppState, Transfer};
 use crate::util::now_secs;
 use axum::body::Body;
@@ -39,12 +39,15 @@ pub fn router(state: Arc<AppState>) -> Router {
     let protected = Router::new()
         .route("/api/state", get(state_handler))
         .route("/api/settings", put(settings_handler))
+        .route("/api/settings/alias/random", post(random_alias))
         .route("/api/events", get(events))
         .route("/api/peers", post(peer_add))
         .route("/api/peers/{fingerprint}", delete(peer_remove))
         .route("/api/pending/{id}/accept", post(pending_accept))
         .route("/api/pending/{id}/decline", post(pending_decline))
         .route("/api/send", post(send_handler))
+        .route("/api/transfers", delete(clear_history))
+        .route("/api/transfers/{id}", delete(delete_transfer))
         .route("/api/transfers/{id}/cancel", post(cancel_handler))
         .route("/api/files", get(files_handler))
         .route("/api/files/download", get(download_handler))
@@ -102,6 +105,8 @@ struct SettingsUpdate {
     pin: Option<String>,
     send_pin: Option<String>,
     quick_save: Option<QuickSave>,
+    destination: Option<String>,
+    history_retention_days: Option<u64>,
 }
 
 async fn settings_handler(
@@ -115,6 +120,7 @@ async fn settings_handler(
         let alias = alias.trim();
         if !alias.is_empty() && alias != settings.alias {
             settings.alias = alias.to_string();
+            settings.alias_custom = true;
             restart = true;
         }
     }
@@ -139,11 +145,30 @@ async fn settings_handler(
     if let Some(quick_save) = update.quick_save {
         settings.quick_save = quick_save;
     }
+    if let Some(destination) = update.destination {
+        match validate_destination(&state.data_dir, &destination) {
+            Ok(destination) => {
+                settings.destination = destination.to_string_lossy().to_string();
+                settings.storage_warning = None;
+            }
+            Err(message) => return Err(error(StatusCode::BAD_REQUEST, message)),
+        }
+    }
+    if let Some(days) = update.history_retention_days {
+        if !matches!(days, 0 | 1 | 7 | 30) {
+            return Err(error(
+                StatusCode::BAD_REQUEST,
+                "El historial solo admite 0, 1, 7 o 30 días",
+            ));
+        }
+        settings.history_retention_days = days;
+    }
 
     settings
         .save(&state.data_dir)
         .map_err(|err| error(StatusCode::INTERNAL_SERVER_ERROR, err.to_string()))?;
     *state.settings.write().unwrap() = settings;
+    state.purge_history();
     state.refresh();
 
     if restart {
@@ -157,6 +182,10 @@ async fn settings_handler(
     }
 
     Ok(Json(json!({ "ok": true, "restartRequired": false })))
+}
+
+async fn random_alias() -> Json<Value> {
+    Json(json!({ "alias": generate_alias() }))
 }
 
 async fn events(
@@ -187,9 +216,12 @@ async fn peer_add(State(state): State<Arc<AppState>>, Json(body): Json<PeerAdd>)
         body.ip.trim(),
         body.port.unwrap_or(state.settings.read().unwrap().port)
     );
-    let peer = resolve_peer(&state, &reference)
-        .await
-        .map_err(|err| error(StatusCode::BAD_GATEWAY, format!("No se pudo contactar: {err}")))?;
+    let peer = resolve_peer(&state, &reference).await.map_err(|err| {
+        error(
+            StatusCode::BAD_GATEWAY,
+            format!("No se pudo contactar: {err}"),
+        )
+    })?;
     Ok(Json(json!(peer)))
 }
 
@@ -197,12 +229,7 @@ async fn peer_remove(
     State(state): State<Arc<AppState>>,
     AxumPath(fingerprint): AxumPath<String>,
 ) -> ApiResult {
-    let removed = state
-        .peers
-        .write()
-        .unwrap()
-        .remove(&fingerprint)
-        .is_some();
+    let removed = state.peers.write().unwrap().remove(&fingerprint).is_some();
     state.refresh();
     Ok(Json(json!({ "removed": removed })))
 }
@@ -215,41 +242,53 @@ async fn pending_accept(
     let Some(mut pending) = pending else {
         return Err(error(StatusCode::NOT_FOUND, "pending request not found"));
     };
-    let ids: HashSet<String> = pending.files.iter().map(|file| file.id.clone()).collect();
+    let id = pending.id.clone();
+    let is_message = pending.message.is_some();
+    let ids: HashSet<String> = if is_message {
+        // Inline messages carry no uploaded files, like the official app.
+        HashSet::new()
+    } else {
+        pending.files.iter().map(|file| file.id.clone()).collect()
+    };
     let Some(decision) = pending.decision.take() else {
         return Err(error(StatusCode::CONFLICT, "request already answered"));
     };
-    if decision
-        .send(PrepareUploadDecisionV2::Accept(ids))
-        .is_err()
-    {
+    if decision.send(PrepareUploadDecisionV2::Accept(ids)).is_err() {
         state.refresh();
         return Err(error(StatusCode::GONE, "sender is no longer connected"));
     }
+    let mut files = pending.files;
+    if is_message {
+        for file in files.iter_mut() {
+            file.status = "done".to_string();
+            file.received = file.size;
+        }
+    }
+    let total_bytes = pending.total_bytes;
+    let now = now_secs();
     let transfer = Transfer {
-        id: pending.id.clone(),
-        session_id: pending.id.clone(),
+        id: id.clone(),
+        session_id: id.clone(),
         direction: "receive".to_string(),
         peer_alias: pending.alias,
         peer_fingerprint: pending.fingerprint,
-        files: pending.files,
-        total_bytes: pending.total_bytes,
-        done_bytes: 0,
-        status: "receiving".to_string(),
+        files,
+        total_bytes,
+        done_bytes: if is_message { total_bytes } else { 0 },
+        status: if is_message { "done" } else { "receiving" }.to_string(),
         error: None,
-        started_at: now_secs(),
-        finished_at: None,
+        message: pending.message,
+        started_at: now,
+        finished_at: is_message.then_some(now),
     };
     state
         .transfers
         .write()
         .unwrap()
         .insert(transfer.id.clone(), transfer);
-    state
-        .sessions
-        .write()
-        .unwrap()
-        .insert(pending.id.clone(), pending.id.clone());
+    if !is_message {
+        state.sessions.write().unwrap().insert(id.clone(), id);
+    }
     state.refresh();
     Ok(Json(json!({ "ok": true })))
 }
@@ -269,10 +308,7 @@ async fn pending_decline(
     Ok(Json(json!({ "ok": true })))
 }
 
-async fn send_handler(
-    State(state): State<Arc<AppState>>,
-    mut multipart: Multipart,
-) -> ApiResult {
+async fn send_handler(State(state): State<Arc<AppState>>, mut multipart: Multipart) -> ApiResult {
     let outbox = state
         .data_dir
         .join("outbox")
@@ -283,6 +319,7 @@ async fn send_handler(
 
     let mut peer_reference: Option<String> = None;
     let mut pin: Option<String> = None;
+    let mut text: Option<String> = None;
     let mut files: Vec<SendFile> = Vec::new();
 
     let result: Result<(), (StatusCode, Json<Value>)> = async {
@@ -311,6 +348,14 @@ async fn send_handler(
                         Some(value.trim().to_string())
                     };
                 }
+                Some("text") => {
+                    text = Some(
+                        field
+                            .text()
+                            .await
+                            .map_err(|err| error(StatusCode::BAD_REQUEST, err.to_string()))?,
+                    );
+                }
                 Some("files") => {
                     let original = field.file_name().unwrap_or("file").to_string();
                     let dto_name = original
@@ -327,9 +372,9 @@ async fn send_handler(
                         .await
                         .map_err(|err| error(StatusCode::BAD_REQUEST, err.to_string()))?
                     {
-                        file.write_all(&chunk)
-                            .await
-                            .map_err(|err| error(StatusCode::INTERNAL_SERVER_ERROR, err.to_string()))?;
+                        file.write_all(&chunk).await.map_err(|err| {
+                            error(StatusCode::INTERNAL_SERVER_ERROR, err.to_string())
+                        })?;
                     }
                     file.flush()
                         .await
@@ -364,6 +409,35 @@ async fn send_handler(
     if let Err(err) = result {
         let _ = tokio::fs::remove_dir_all(&outbox).await;
         return Err(err);
+    }
+
+    if let Some(text) = text.filter(|value| !value.trim().is_empty()) {
+        let file_name = format!("mensaje-{}.txt", Uuid::new_v4().simple());
+        let path = crate::util::unique_path(&outbox, &file_name);
+        if let Err(err) = tokio::fs::write(&path, text.as_bytes()).await {
+            let _ = tokio::fs::remove_dir_all(&outbox).await;
+            return Err(error(StatusCode::INTERNAL_SERVER_ERROR, err.to_string()));
+        }
+        let size = text.len() as u64;
+        // Only a lone text message gets the inline preview the official app
+        // understands. Text combined with files is sent as a normal .txt file.
+        let preview = if files.is_empty() && size <= MAX_MESSAGE_BYTES {
+            Some(text)
+        } else {
+            None
+        };
+        files.push(SendFile {
+            dto: FileDto {
+                id: Uuid::new_v4().to_string(),
+                file_name,
+                size,
+                file_type: "text/plain".to_string(),
+                sha256: None,
+                preview,
+                metadata: None,
+            },
+            path,
+        });
     }
 
     let Some(reference) = peer_reference else {
@@ -411,10 +485,79 @@ async fn cancel_handler(
     Ok(Json(json!({ "ok": true })))
 }
 
+fn is_active_status(status: &str) -> bool {
+    matches!(status, "preparing" | "sending" | "receiving")
+}
+
+#[derive(Deserialize)]
+struct HistoryQuery {
+    direction: Option<String>,
+}
+
+async fn clear_history(
+    State(state): State<Arc<AppState>>,
+    Query(query): Query<HistoryQuery>,
+) -> ApiResult {
+    let direction = query.direction.unwrap_or_default();
+    if !direction.is_empty() && direction != "send" && direction != "receive" {
+        return Err(error(StatusCode::BAD_REQUEST, "invalid direction"));
+    }
+    let mut transfers = state.transfers.write().unwrap();
+    let before = transfers.len();
+    transfers.retain(|_, transfer| {
+        is_active_status(&transfer.status)
+            || (!direction.is_empty() && transfer.direction != direction)
+    });
+    let removed = before - transfers.len();
+    drop(transfers);
+    if removed > 0 {
+        state.refresh();
+    }
+    Ok(Json(json!({ "removed": removed })))
+}
+
+async fn delete_transfer(
+    State(state): State<Arc<AppState>>,
+    AxumPath(id): AxumPath<String>,
+) -> ApiResult {
+    let entry = state
+        .transfers
+        .read()
+        .unwrap()
+        .get(&id)
+        .map(|transfer| (transfer.status.clone(), transfer.direction.clone()));
+    let Some((status, direction)) = entry else {
+        return Err(error(StatusCode::NOT_FOUND, "transfer not found"));
+    };
+    if is_active_status(&status) {
+        return Err(error(
+            StatusCode::CONFLICT,
+            "No se puede borrar una transferencia en curso",
+        ));
+    }
+    state.transfers.write().unwrap().remove(&id);
+    if direction == "receive" {
+        state.sessions.write().unwrap().remove(&id);
+    }
+    state.refresh();
+    Ok(Json(json!({ "removed": true })))
+}
+
 async fn files_handler(State(state): State<Arc<AppState>>) -> Json<Value> {
     let destination = state.settings.read().unwrap().destination_path();
     let _ = std::fs::create_dir_all(&destination);
-    Json(json!({ "files": list_files(&destination) }))
+    let legacy = std::path::Path::new("/downloads/LocalSend");
+    let (legacy_destination, legacy_files) = if destination.as_path() != legacy && legacy.is_dir() {
+        (Some(legacy.display().to_string()), list_files(legacy).len())
+    } else {
+        (None, 0)
+    };
+    Json(json!({
+        "files": list_files(&destination),
+        "destination": destination.display().to_string(),
+        "legacyDestination": legacy_destination,
+        "legacyFiles": legacy_files,
+    }))
 }
 
 #[derive(Deserialize)]
@@ -463,10 +606,7 @@ async fn download_handler(
             .status(StatusCode::PARTIAL_CONTENT)
             .header(header::CONTENT_TYPE, content_type)
             .header(header::ACCEPT_RANGES, "bytes")
-            .header(
-                header::CONTENT_RANGE,
-                format!("bytes {start}-{end}/{size}"),
-            )
+            .header(header::CONTENT_RANGE, format!("bytes {start}-{end}/{size}"))
             .header(header::CONTENT_LENGTH, length.to_string())
             .header(
                 header::CONTENT_DISPOSITION,

@@ -26,8 +26,8 @@ services:
       - DATA_DIR=/data
       - API_PORT=2196
       - LOCALSEND_PORT=53317
-      - LOCALSEND_DESTINATION=/downloads/LocalSend
-      - LOCALSEND_ALIAS=${DEVICE_HOSTNAME:-Umbrel}
+      - LOCALSEND_DESTINATION=/data/received
+      - LOCALSEND_HOSTNAME=${DEVICE_HOSTNAME:-umbrel}
       - LOCALSEND_QUICK_SAVE=all
     volumes:
       - ${APP_DATA_DIR}/data:/data

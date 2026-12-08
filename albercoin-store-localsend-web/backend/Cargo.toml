@@ -1,0 +1,24 @@
+[package]
+name = "localsend-web"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[dependencies]
+localsend = { path = "core", features = ["crypto", "discovery", "http", "multicast"] }
+anyhow = "1"
+axum = { version = "0.8", features = ["json", "multipart"] }
+tokio = { version = "1", features = ["full"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
+tokio-util = { version = "0.7", features = ["rt", "io"] }
+futures-util = "0.3"
+bytes = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+pem = "4"
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "pem", "ring"] }
+tower-http = { version = "0.6", features = ["fs"] }
+mime_guess = "2"

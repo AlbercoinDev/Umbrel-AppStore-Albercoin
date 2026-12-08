@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1220">
+  <title>LocalSend Web</title>
+  <link rel="icon" href="/logo.png">
+  <link rel="apple-touch-icon" href="/logo.png">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="/logo.png" alt="LocalSend">
+        <div class="brand-text">
+          <strong>LocalSend</strong>
+          <span>Web</span>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-item active" data-view="send">
+          <span class="nav-icon">↑</span><span>Enviar</span>
+        </button>
+        <button class="nav-item" data-view="receive">
+          <span class="nav-icon">↓</span><span>Recibir</span>
+          <span id="pending-badge" class="badge hidden">0</span>
+        </button>
+        <button class="nav-item" data-view="files">
+          <span class="nav-icon">▤</span><span>Ficheros</span>
+        </button>
+        <button class="nav-item" data-view="settings">
+          <span class="nav-icon">⚙</span><span>Ajustes</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div id="side-alias" class="side-alias">Umbrel</div>
+        <div id="side-fingerprint" class="side-fingerprint">—</div>
+        <div class="side-note">Cliente web no oficial<br>para Umbrel</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h1 id="view-title">Enviar</h1>
+          <p id="view-subtitle" class="subtitle">Comparte ficheros con dispositivos de tu red</p>
+        </div>
+        <div class="top-actions">
+          <span id="status-pill" class="pill pill-wait">Conectando…</span>
+          <button id="refresh-button" class="icon-button" title="Actualizar">⟳</button>
+        </div>
+      </header>
+
+      <section id="view-send" class="view active">
+        <div class="section-head">
+          <h2>Dispositivos cercanos</h2>
+          <div class="section-actions">
+            <button id="add-peer-toggle" class="ghost-button">Añadir por IP</button>
+          </div>
+        </div>
+
+        <div id="add-peer-form" class="inline-form hidden">
+          <input id="peer-ip" type="text" inputmode="decimal" placeholder="IP o nombre (100.x.y.z)">
+          <input id="peer-port" type="number" inputmode="numeric" placeholder="53317">
+          <button id="peer-add-button" class="primary-button">Añadir</button>
+          <button id="peer-cancel-button" class="ghost-button">Cancelar</button>
+          <p class="hint">Útil para Tailscale o redes sin multicast.</p>
+        </div>
+
+        <div id="peers" class="peer-grid">
+          <div class="empty-state">Buscando dispositivos en la red…</div>
+        </div>
+
+        <div class="send-panel card">
+          <div id="dropzone" class="dropzone">
+            <input id="file-input" type="file" multiple hidden>
+            <div class="drop-icon">⇧</div>
+            <div class="drop-text">Arrastra ficheros aquí o <button id="pick-files" class="link-button">selecciona</button></div>
+            <div id="picked-files" class="picked-files"></div>
+          </div>
+          <div class="send-actions">
+            <input id="send-pin" type="password" autocomplete="off" placeholder="PIN del receptor (opcional)">
+            <button id="send-button" class="primary-button" disabled>Enviar</button>
+          </div>
+          <div id="upload-progress" class="progress hidden"><div id="upload-bar" class="progress-bar"></div></div>
+        </div>
+
+        <div class="section-head">
+          <h2>Envíos recientes</h2>
+        </div>
+        <div id="send-transfers" class="transfer-list"></div>
+      </section>
+
+      <section id="view-receive" class="view">
+        <div id="receive-status" class="cards"></div>
+
+        <div class="section-head">
+          <h2>Solicitudes pendientes</h2>
+        </div>
+        <div id="pending-list" class="pending-list"></div>
+
+        <div class="section-head">
+          <h2>Recepciones recientes</h2>
+        </div>
+        <div id="receive-transfers" class="transfer-list"></div>
+      </section>
+
+      <section id="view-files" class="view">
+        <div class="section-head">
+          <h2>Ficheros recibidos</h2>
+          <div class="section-actions">
+            <button id="files-refresh" class="ghost-button">Actualizar</button>
+          </div>
+        </div>
+        <p class="hint">Se guardan en <code id="destination-code">/downloads/LocalSend</code> y también aparecen en Descargas de Umbrel.</p>
+        <div id="files-list" class="file-list"></div>
+      </section>
+
+      <section id="view-settings" class="view">
+        <div class="card settings-card">
+          <h2>Dispositivo</h2>
+          <label class="field">
+            <span>Alias</span>
+            <input id="settings-alias" type="text" maxlength="64" placeholder="Umbrel">
+          </label>
+          <label class="field">
+            <span>PIN para recibir</span>
+            <input id="settings-pin" type="text" autocomplete="off" placeholder="Sin PIN">
+            <small>Opcional. Si lo defines, quien envíe deberá introducirlo.</small>
+          </label>
+          <label class="field">
+            <span>PIN de envío</span>
+            <input id="settings-send-pin" type="text" autocomplete="off" placeholder="Sin PIN">
+            <small>Se usa cuando el receptor lo pide.</small>
+          </label>
+
+          <h2 class="mt">Recepción</h2>
+          <label class="field">
+            <span>Quick Save</span>
+            <select id="settings-quick-save">
+              <option value="all">Aceptar todo automáticamente</option>
+              <option value="paired">Solo dispositivos conocidos</option>
+              <option value="off">Preguntar en la web</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Destino</span>
+            <input id="settings-destination" type="text" readonly>
+          </label>
+
+          <div class="settings-actions">
+            <button id="settings-save" class="primary-button">Guardar</button>
+            <span id="settings-note" class="hint"></span>
+          </div>
+        </div>
+
+        <div class="card about-card">
+          <h2>Acerca de</h2>
+          <p><strong>LocalSend Web</strong> para Umbrel. Interfaz web no oficial basada en el protocolo LocalSend.</p>
+          <p class="muted">Versión <span id="about-version">—</span> · Protocolo LocalSend v2.2 · <a href="https://localsend.org" target="_blank" rel="noopener">localsend.org</a></p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

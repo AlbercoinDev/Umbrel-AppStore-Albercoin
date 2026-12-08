@@ -42,7 +42,8 @@ services:
   web:
     image: ghcr.io/albercoindev/localsend-web:0.1.1@sha256:bdd3337771e8e0121770da1a43fec67c4e34fb91d2ee849866a5214a09c4a18b
     restart: on-failure
-    user: "1000:1000"
+    # Caddy runs as root so it can read the token written by the backend;
+    # it only serves static files and proxies to the loopback API.
     command: ["web"]
     environment:
       - DATA_DIR=/data

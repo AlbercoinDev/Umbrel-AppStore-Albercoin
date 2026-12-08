@@ -2,7 +2,7 @@ manifestVersion: 1.1
 id: albercoin-store-localsend-web
 category: files
 name: LocalSend Web
-version: "0.1.1"
+version: "0.1.2"
 tagline: Cliente web no oficial de LocalSend para tu Umbrel
 icon: https://raw.githubusercontent.com/AlbercoinDev/Umbrel-AppStore-Albercoin/master/albercoin-store-localsend-web/icon.png
 description: >-
@@ -27,12 +27,12 @@ description: >-
   (solo el panel es accesible por la .onion); la recepción automática está
   activada por defecto. Es una primera versión para probar en tu Umbrel.
 releaseNotes: >-
-  0.1.1 corrige el arranque del receptor cuando la carpeta compartida de
-  Descargas no es escribible por el usuario 1000: el entrypoint prepara
-  Downloads/LocalSend y los datos como root y después baja a uid 1000. Incluye
-  la preview 0.1.0: recepción LocalSend v2.2 con Quick Save y PIN, envío desde
-  el navegador, descubrimiento LAN, favoritos manuales por IP, listado y
-  descarga de ficheros, y ajustes de alias y PIN.
+  0.1.2 corrige el arranque del receptor en umbrelOS: el backend prepara
+  `/downloads/LocalSend` y `/data` como root y después baja a uid 1000, y el
+  frontend puede leer el token compartido. La imagen 0.1.1 incluye el
+  entrypoint corregido. Incluye la preview: recepción LocalSend v2.2 con Quick
+  Save y PIN, envío desde el navegador, descubrimiento LAN, favoritos manuales
+  por IP, listado y descarga de ficheros, y ajustes de alias y PIN.
 developer: Albercoin
 website: https://github.com/AlbercoinDev/Umbrel-AppStore-Albercoin
 dependencies: []

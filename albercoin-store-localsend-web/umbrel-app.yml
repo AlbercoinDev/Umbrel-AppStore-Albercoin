@@ -3,7 +3,7 @@ id: albercoin-store-localsend-web
 category: files
 name: LocalSend Web
 version: "0.1.0"
-tagline: LocalSend en tu navegador, sin instalar nada en el móvil
+tagline: Cliente web no oficial de LocalSend para tu Umbrel
 icon: https://raw.githubusercontent.com/AlbercoinDev/Umbrel-AppStore-Albercoin/master/albercoin-store-localsend-web/icon.png
 description: >-
   **Preview no oficial.** Cliente web basado en el protocolo LocalSend para tu

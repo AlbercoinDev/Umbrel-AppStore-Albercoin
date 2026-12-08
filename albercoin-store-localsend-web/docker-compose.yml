@@ -10,7 +10,7 @@ services:
   # discovery (224.0.0.167:53317). The API is protected by a token that only
   # the web container knows.
   backend:
-    image: ghcr.io/albercoindev/localsend-web:0.1.0@sha256:98e2ce80480fdb2dcb5cd76f4d092044c8caf6551a744fac73b8b4ee40c667eb
+    image: ghcr.io/albercoindev/localsend-web:0.1.0@sha256:7511be839d38b287d2b928cd7b41aff1e72a16f284c5c3109cf6f444a6c47107
     network_mode: host
     restart: on-failure
     stop_grace_period: 20s
@@ -39,7 +39,7 @@ services:
       start_period: 30s
 
   web:
-    image: ghcr.io/albercoindev/localsend-web:0.1.0@sha256:98e2ce80480fdb2dcb5cd76f4d092044c8caf6551a744fac73b8b4ee40c667eb
+    image: ghcr.io/albercoindev/localsend-web:0.1.0@sha256:7511be839d38b287d2b928cd7b41aff1e72a16f284c5c3109cf6f444a6c47107
     restart: on-failure
     user: "1000:1000"
     command: ["web"]

@@ -16,7 +16,7 @@ ARG TARGETARCH=amd64
 ARG CADDY_VERSION=2.10.2
 
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends ca-certificates curl \
+  && apt-get install -y --no-install-recommends ca-certificates curl gosu util-linux \
   && rm -rf /var/lib/apt/lists/*
 
 # Static Caddy release binary, verified against the published checksums.

@@ -5,7 +5,18 @@ DATA_DIR="${DATA_DIR:-/data}"
 
 case "${1:-backend}" in
   backend)
+    # umbrelOS mounts the shared Downloads folder with an owner that may not be
+    # uid 1000. Create our subfolder as root, hand it (and app data) to the
+    # unprivileged runtime user, then drop privileges.
     mkdir -p "$DATA_DIR" "${LOCALSEND_DESTINATION:-/downloads/LocalSend}"
+    chown -R 1000:1000 "$DATA_DIR" 2>/dev/null || true
+    chown -R 1000:1000 "${LOCALSEND_DESTINATION:-/downloads/LocalSend}" 2>/dev/null || true
+    if command -v gosu >/dev/null 2>&1; then
+      exec gosu 1000:1000 /usr/local/bin/localsend-web
+    fi
+    if command -v setpriv >/dev/null 2>&1; then
+      exec setpriv --reuid=1000 --regid=1000 --clear-groups /usr/local/bin/localsend-web
+    fi
     exec /usr/local/bin/localsend-web
     ;;
   web)

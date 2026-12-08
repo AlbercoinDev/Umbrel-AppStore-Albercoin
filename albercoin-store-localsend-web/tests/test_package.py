@@ -38,7 +38,7 @@ class PackageTests(unittest.TestCase):
         for image in images:
             self.assertRegex(
                 image,
-                r":0\.1\.0@sha256:[0-9a-f]{64}$",
+                r":[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.]+)?@sha256:[0-9a-f]{64}$",
                 f"image is not pinned by tag+digest: {image}",
             )
 

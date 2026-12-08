@@ -1,0 +1,60 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: albercoin-store-localsend-web_web_1
+      APP_PORT: 8080
+
+  # LocalSend protocol + API. Host networking is required for multicast
+  # discovery (224.0.0.167:53317). The API is protected by a token that only
+  # the web container knows.
+  backend:
+    image: ghcr.io/albercoindev/localsend-web:0.1.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    network_mode: host
+    restart: on-failure
+    stop_grace_period: 20s
+    user: "1000:1000"
+    # Host networking ignores port mappings, but umbrelOS reads them to avoid
+    # allocating its hidden ingress ports on top of ours.
+    ports:
+      - "53317:53317"
+      - "2196:2196"
+    command: ["backend"]
+    environment:
+      - DATA_DIR=/data
+      - API_PORT=2196
+      - LOCALSEND_PORT=53317
+      - LOCALSEND_DESTINATION=/downloads/LocalSend
+      - LOCALSEND_ALIAS=${DEVICE_HOSTNAME:-Umbrel}
+      - LOCALSEND_QUICK_SAVE=all
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
+      - ${UMBREL_ROOT}/data/storage/downloads:/downloads
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:2196/api/health >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  web:
+    image: ghcr.io/albercoindev/localsend-web:0.1.0@sha256:0000000000000000000000000000000000000000000000000000000000000000
+    restart: on-failure
+    user: "1000:1000"
+    command: ["web"]
+    environment:
+      - DATA_DIR=/data
+      - API_URL=host.docker.internal:2196
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
+    depends_on:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/healthz >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s

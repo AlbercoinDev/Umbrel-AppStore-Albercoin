@@ -1,0 +1,51 @@
+manifestVersion: 1.1
+id: albercoin-store-localsend-web
+category: files
+name: LocalSend Web
+version: "0.1.0"
+tagline: LocalSend en tu navegador, sin instalar nada en el móvil
+icon: https://raw.githubusercontent.com/AlbercoinDev/Umbrel-AppStore-Albercoin/master/albercoin-store-localsend-web/icon.png
+description: >-
+  **Preview no oficial.** Cliente web basado en el protocolo LocalSend para tu
+  Umbrel. Envía y recibe ficheros desde el navegador con los dispositivos de tu
+  red que usen la app oficial de LocalSend.
+
+
+  El receptor habla LocalSend v2.2 sobre HTTPS, se anuncia por multicast y
+  acepta transferencias automáticamente (Quick Save) o bajo solicitud. Puedes
+  definir un PIN opcional para recibir. Los ficheros recibidos se guardan en
+  `Downloads/LocalSend` y aparecen en Descargas de Umbrel.
+
+
+  Desde la pantalla Enviar puedes elegir ficheros del navegador y enviarlos a
+  un dispositivo descubierto o añadido a mano por IP (útil para Tailscale,
+  donde no hay multicast). También puedes configurar un PIN de envío para
+  receptores protegidos.
+
+
+  Límites de esta preview: no es la app oficial; no hay transferencias por Tor
+  (solo el panel es accesible por la .onion); la recepción automática está
+  activada por defecto. Es una primera versión para probar en tu Umbrel.
+releaseNotes: >-
+  Primera preview (0.1.0). Incluye recepción LocalSend v2.2 con Quick Save y PIN,
+  envío desde el navegador, descubrimiento LAN, favoritos manuales por IP,
+  listado y descarga de ficheros, y ajustes de alias y PIN. No hay historial
+  persistente ni transferencias por Tor.
+developer: Albercoin
+website: https://github.com/AlbercoinDev/Umbrel-AppStore-Albercoin
+dependencies: []
+repo: https://github.com/AlbercoinDev/Umbrel-AppStore-Albercoin
+support: https://github.com/AlbercoinDev/Umbrel-AppStore-Albercoin/issues
+port: 2195
+gallery: []
+path: ""
+permissions:
+  - STORAGE_DOWNLOADS
+storage:
+  dataRoot: data
+backupIgnore:
+  - data/caddy
+  - data/outbox
+submitter: AlbercoinDev
+submission: https://github.com/AlbercoinDev/Umbrel-AppStore-Albercoin
+torOnly: false

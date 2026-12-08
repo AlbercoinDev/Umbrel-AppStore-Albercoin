@@ -10,15 +10,25 @@ COPY backend/src ./src
 
 RUN cargo build --release --locked
 
-FROM caddy:2-alpine AS caddy
-
 FROM debian:bookworm-slim
+
+ARG TARGETARCH=amd64
+ARG CADDY_VERSION=2.10.2
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates curl \
   && rm -rf /var/lib/apt/lists/*
 
-COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
+# Static Caddy release binary, verified against the published checksums.
+RUN cd /tmp \
+  && TARBALL="caddy_${CADDY_VERSION}_linux_${TARGETARCH}.tar.gz" \
+  && curl -fsSL "https://github.com/caddyserver/caddy/releases/download/v${CADDY_VERSION}/caddy_${CADDY_VERSION}_checksums.txt" -o checksums.txt \
+  && curl -fsSL "https://github.com/caddyserver/caddy/releases/download/v${CADDY_VERSION}/${TARBALL}" -o "${TARBALL}" \
+  && grep " ${TARBALL}$" checksums.txt | sha512sum -c - \
+  && tar -xzf "${TARBALL}" -C /usr/bin caddy \
+  && chmod +x /usr/bin/caddy \
+  && rm -f checksums.txt "${TARBALL}"
+
 COPY --from=backend-builder /src/target/release/localsend-web /usr/local/bin/localsend-web
 COPY frontend /srv
 COPY Caddyfile /etc/caddy/Caddyfile
